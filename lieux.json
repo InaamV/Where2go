@@ -3,6 +3,10 @@
 3.12335,
 101.67437
 ],
+"AEON MALL Bukit Raja, Klang": [
+3.06203,
+101.47115
+],
 "AEON Mall Rawang": [
 3.31665,
 101.5365
@@ -24,6 +28,7 @@
 101.61656
 ],
 "Awegallery, Petaling Jaya": null,
+"Balai Budaya Tun Syed Nasir, DBP, Kuala Lumpur": null,
 "Black Box Theatre, New Era University College, Selangor": null,
 "Black Box, DPAC, Empire Damansara, Selangor": [
 3.16677,
@@ -38,6 +43,10 @@
 "Bukit Kiara Park": [
 3.15322,
 101.63545
+],
+"Bukit Lagong": [
+3.25145,
+101.60961
 ],
 "Cyber Event Hall, Cyberjaya": [
 2.91691,
@@ -56,6 +65,10 @@
 101.69113
 ],
 "Deciso Fine Violins, Kuala Lumpur": null,
+"Dewan Filharmonik PETRONAS": [
+3.15802,
+101.71169
+],
 "Dewan Filharmonik Petronas": [
 3.15802,
 101.71169
@@ -82,6 +95,10 @@
 "Galeri 2, Jabatan Muzium Malaysia": null,
 "Hikayat Fandom": null,
 "IJM Sales Gallery, Alam Suria, Puncak Alam": null,
+"Idea Live Arena": [
+3.13048,
+101.62675
+],
 "Islamic Arts Museum Malaysia": [
 3.14145,
 101.68987
@@ -90,7 +107,13 @@
 3.09068,
 101.65053
 ],
+"Jaz & Ro Auditorium, Da Men Mall USJ, Subang Jaya, Selangor": null,
 "Juliette Music & Arts Academy": null,
+"KL Chess Academy": null,
+"KL Wellness City, Bukit Jalil": [
+3.0474,
+101.6669
+],
 "KLPAC (Kuala Lumpur Performing Arts Centre)": [
 3.18514,
 101.68636
@@ -108,6 +131,10 @@
 3.17482,
 101.65667
 ],
+"MITEC (Malaysia International Trade & Exhibition Centre)": [
+3.17903,
+101.66782
+],
 "Malaysia International Trade and Exhibition Centre (MITEC)": [
 3.17903,
 101.66782
@@ -115,6 +142,11 @@
 "Mega Star Arena": [
 3.14441,
 101.71133
+],
+"Mega Star Arena, Sungei Wang Plaza": null,
+"National Stadium Bukit Jalil": [
+3.05468,
+101.69137
 ],
 "Nero Event Space, PJPAC": [
 3.15064,
@@ -126,32 +158,65 @@
 101.71779
 ],
 "Ombak KLCC Walk & Ruck meeting spot": null,
+"Padang Merbok, Kuala Lumpur": [
+3.15096,
+101.68936
+],
 "Pavilion Bukit Jalil": [
 3.05106,
 101.67051
 ],
 "Pioneer Badminton Center": null,
+"Plaza Metro Kajang": [
+2.99105,
+101.7888
+],
+"Rondo Music Academy": null,
+"Rumah Api": [
+3.13039,
+101.7536
+],
 "Sarang Suara Studio": null,
+"Selangor Fruit Valley": null,
 "Seri Pacific Hotel": [
 3.16717,
 101.692
 ],
 "Sky Lounge": null,
+"Stadium Merdeka": [
+3.13927,
+101.70077
+],
 "Stage 1 Theatre, PJPAC": [
 3.15064,
 101.61537
 ],
 "Stickerrific": null,
+"Studio AB": null,
 "Studio, The Kuala Lumpur Performing Arts Centre (klpac)": [
 3.18514,
 101.68636
+],
+"Summit USJ": [
+3.05961,
+101.59246
+],
+"Sunsuria Forum Mall": [
+3.10607,
+101.46675
 ],
 "Sunway Putra Mall": [
 3.16639,
 101.69239
 ],
+"Surf Beach, Sunway Lagoon": [
+3.06964,
+101.60751
+],
 "Symphony Performing Arts Centre (SPAC)": null,
 "TUTAN Skyline": null,
+"Taman Botani Negara Shah Alam | National Botanic Gardens Shah Alam": null,
+"Taman Wetland Putrajaya, Precinct 11": null,
 "Tasik Perdana": [
 3.14155,
 101.68472
@@ -190,7 +255,15 @@
 3.13944,
 101.70913
 ],
+"ZEPP Kuala Lumpur": [
+3.13944,
+101.70913
+],
 "Zen Ceramic Kota Damansara": null,
+"Zepp KL": [
+3.13944,
+101.70913
+],
 "Zepp Kuala Lumpur": [
 3.13944,
 101.70913
