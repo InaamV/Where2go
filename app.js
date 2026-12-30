@@ -18,7 +18,7 @@ const CATS = {
 };
 
 const $ = id => document.getElementById(id);
-const state = { center: KLCC, label: 'KLCC', isUser: false, places: [], cat: null, view: 'places', events: null, eventsError: false, eventCat: null, shown: PAGE, request: 0 };
+const state = { center: KLCC, label: 'KLCC', isUser: false, places: [], cat: null, view: 'places', events: null, eventsUpdated: null, eventsError: false, eventCat: null, shown: PAGE, request: 0 };
 const cache = new Map();
 
 const map = L.map('map', { preferCanvas: true }).setView([KLCC.lat, KLCC.lon], 15);
@@ -126,7 +126,7 @@ function details(place) {
   return box;
 }
 
-// --- Événements : liste tenue à la main dans events.json, heures de Malaisie ---
+// --- Événements : events.json est généré par scripts/update_events.py, heures de Malaisie ---
 const EVENT_CATS = {
   auto: { label: 'Auto', color: '#6d28a8' },
   musique: { label: 'Musique', color: '#b4235f' },
@@ -150,7 +150,9 @@ async function loadEvents() {
   try {
     const res = await fetch('events.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    state.events = (await res.json()).map(toEvent);
+    const data = await res.json();
+    state.events = data.events.map(toEvent);
+    state.eventsUpdated = new Date(data.updated);
   } catch (error) { console.warn(error); state.eventsError = true; }
   if (state.view === 'events') { renderEvents(); fitEvents(); }
 }
@@ -161,9 +163,9 @@ function eventDate(e, now) {
   const long = e.end - e.start > DAY;
   if (long && e.start <= now) return `Jusqu’au ${day(e.end)}`;
   if (long) return `Du ${day(e.start)} au ${day(e.end)}`;
-  if (e.allDay) return day(e.start);
   const key = dayKey(e.start);
   const label = key === dayKey(now) ? 'Aujourd’hui' : key === dayKey(new Date(+now + DAY)) ? 'Demain' : day(e.start);
+  if (e.allDay) return label;
   return `${label}, ${e.endKnown ? `${time(e.start)} à ${time(e.end)}` : `dès ${time(e.start)}`}`;
 }
 
@@ -172,7 +174,8 @@ function eventDetails(e, now) {
   const add = (text, href) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; links.append(a); };
   const date = el('div', 'state', (e.start <= now && !e.allDay ? 'En cours. ' : '') + eventDate(e, now));
   date.style.color = EVENT_CATS[e.category].color;
-  box.append(date, el('div', 'meta', `${e.type}, ${e.venue}, à ${distanceText(meters(state.center, e))}${e.approx ? ' environ' : ''}`));
+  box.append(date, el('div', 'meta', `${e.type}, ${e.venue}${e.lat == null ? '' : `, à ${distanceText(meters(state.center, e))}${e.approx ? ' environ' : ''}`}`));
+  if (e.repeats) box.append(el('div', 'meta', 'D’autres dates sont prévues'));
   if (e.note) box.append(el('div', '', e.note));
   add('Itinéraire', `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(e.venue)}`);
   if (e.post) add('Post de l’organisateur', e.post);
@@ -206,9 +209,10 @@ function renderEvents() {
     }
     return;
   }
-  $('status').textContent = `${events.length} autour de Kuala Lumpur. Vérifie la source avant de te déplacer.`;
+  $('status').textContent = `${events.length} autour de Kuala Lumpur, liste du ${state.eventsUpdated.toLocaleDateString('fr-FR', { timeZone: TZ, day: 'numeric', month: 'long' })}. Vérifie la source avant de te déplacer.`;
   const groups = new Map(); // un seul point par lieu, sinon les courses de Sepang se superposent
   for (const e of events) {
+    if (e.lat == null) continue; // lieu introuvable sur la carte : visible dans la liste seulement
     const key = `${e.lat},${e.lon}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(e);
@@ -219,18 +223,25 @@ function renderEvents() {
       .bindPopup(() => { const box = el('div'); for (const e of group) box.append(el('strong', '', e.name), eventDetails(e, now)); return box; }, { maxHeight: 220 }).addTo(markers);
     markerOf.set(key, marker);
   }
-  for (const e of events) {
+  for (const e of events.slice(0, state.shown)) {
     const item = el('li'), name = el('button', 'name', e.name);
     name.type = 'button';
-    name.onclick = () => { map.setView([e.lat, e.lon], 14); markerOf.get(`${e.lat},${e.lon}`).openPopup(); };
+    name.onclick = () => { if (e.lat == null) return; map.setView([e.lat, e.lon], 14); markerOf.get(`${e.lat},${e.lon}`).openPopup(); };
     item.append(name, eventDetails(e, now));
     $('list').append(item);
   }
-  if (!events.length) $('list').append(el('li', 'meta', 'Aucun événement recensé. Essaie une autre date ou une autre catégorie.'));
+  $('more').hidden = events.length <= state.shown;
+  if (events.length) {
+    const credit = el('li', 'meta', 'Musique, sport et création : en partie via ');
+    const link = el('a', '', 'Malaysia4U');
+    link.href = 'https://events.malaysia4u.com'; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    credit.append(link);
+    $('list').append(credit);
+  } else $('list').append(el('li', 'meta', 'Aucun événement recensé. Essaie une autre date ou une autre catégorie.'));
 }
 
 function fitEvents() {
-  const points = visibleEvents(new Date()).map(e => [e.lat, e.lon]);
+  const points = visibleEvents(new Date()).filter(e => e.lat != null).map(e => [e.lat, e.lon]);
   map.fitBounds(L.latLngBounds([[state.center.lat, state.center.lon], ...points]), { padding: [35, 35], maxZoom: 14, animate: false });
 }
 
@@ -243,7 +254,7 @@ function drawArea() {
 
 function setView(view) {
   if (state.view === view) return;
-  state.view = view;
+  state.view = view; state.shown = PAGE;
   const events = view === 'events';
   for (const tab of $('tabs').children) tab.setAttribute('aria-pressed', tab.dataset.view === view);
   $('cats').hidden = $('options').hidden = events;
@@ -331,13 +342,13 @@ $('more').onclick = () => { state.shown += PAGE; render(); };
 $('here').onclick = () => { const c = map.getCenter(); search({ lat: c.lat, lon: c.lng }, 'ce point'); };
 map.on('dragend', () => { $('here').hidden = state.view === 'events'; });
 for (const tab of $('tabs').children) tab.onclick = () => setView(tab.dataset.view);
-$('period').onchange = () => { renderEvents(); fitEvents(); };
+$('period').onchange = () => { state.shown = PAGE; renderEvents(); fitEvents(); };
 for (const [id, label] of [[null, 'Tout'], ...Object.entries(EVENT_CATS).map(([id, c]) => [id, c.label])]) {
   const chip = el('button', '', label);
   chip.type = 'button';
   chip.setAttribute('aria-pressed', id === null);
   chip.onclick = () => {
-    state.eventCat = id;
+    state.eventCat = id; state.shown = PAGE;
     for (const other of $('eventCats').children) other.setAttribute('aria-pressed', other === chip);
     renderEvents();
     fitEvents();
