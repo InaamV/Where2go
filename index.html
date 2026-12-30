@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where2go</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" aria-label="Carte des lieux"></div>
+<button id="here" type="button" hidden>Chercher dans cette zone</button>
+<main id="panel">
+  <header>
+    <div>
+      <h1 id="title">Ouvert autour de moi</h1>
+      <p id="status" role="status">Chargement…</p>
+    </div>
+    <button id="locate" type="button">Ma position</button>
+  </header>
+  <div id="cats" class="chips" role="group" aria-label="Catégories"></div>
+  <div class="options">
+    <label>Afficher
+      <select id="mode">
+        <option value="open">Ouverts, horaires connus</option>
+        <option value="maybe">Ouverts + horaires inconnus</option>
+        <option value="all">Tous, même fermés</option>
+      </select>
+    </label>
+    <label>Rayon
+      <select id="radius">
+        <option value="500">500 m</option>
+        <option value="1000">1 km</option>
+        <option value="1500" selected>1,5 km</option>
+        <option value="3000">3 km</option>
+      </select>
+    </label>
+  </div>
+  <ul id="list"></ul>
+  <button id="more" type="button" hidden>Afficher plus</button>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
