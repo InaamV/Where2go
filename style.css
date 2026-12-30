@@ -13,6 +13,9 @@ button{cursor:pointer;white-space:nowrap}
 button:hover{border-color:var(--ink)}
 :focus-visible{outline:3px solid #2684ff;outline-offset:2px}
 #locate{background:var(--ink);color:#fff}
+#tabs{display:grid;grid-template-columns:1fr 1fr;margin-top:18px;border-bottom:1px solid var(--line)}
+#tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:0 4px;color:var(--soft)}
+#tabs [aria-pressed=true]{border-color:var(--ink);color:var(--ink);font-weight:650}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 14px}
 .chips [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 .options{display:grid;grid-template-columns:1fr 110px;gap:10px;font-size:13px;color:var(--soft)}

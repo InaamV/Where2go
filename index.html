@@ -18,8 +18,25 @@
     </div>
     <button id="locate" type="button">Ma position</button>
   </header>
+  <div id="tabs" role="group" aria-label="Contenu affiché">
+    <button type="button" data-view="places" aria-pressed="true">Ouvert maintenant</button>
+    <button type="button" data-view="events" aria-pressed="false">Événements</button>
+  </div>
   <div id="cats" class="chips" role="group" aria-label="Catégories"></div>
-  <div class="options">
+  <div id="eventFilters" hidden>
+    <div id="eventCats" class="chips" role="group" aria-label="Catégorie d’événement"></div>
+    <div class="options">
+      <label>Quand
+        <select id="period">
+          <option value="0">Aujourd’hui</option>
+          <option value="7" selected>Les 7 prochains jours</option>
+          <option value="30">Les 30 prochains jours</option>
+          <option value="">Toutes les dates</option>
+        </select>
+      </label>
+    </div>
+  </div>
+  <div class="options" id="options">
     <label>Afficher
       <select id="mode">
         <option value="open">Ouverts, horaires connus</option>

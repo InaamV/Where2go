@@ -18,7 +18,7 @@ const CATS = {
 };
 
 const $ = id => document.getElementById(id);
-const state = { center: KLCC, label: 'KLCC', isUser: false, places: [], cat: null, shown: PAGE, request: 0 };
+const state = { center: KLCC, label: 'KLCC', isUser: false, places: [], cat: null, view: 'places', events: null, eventsError: false, eventCat: null, shown: PAGE, request: 0 };
 const cache = new Map();
 
 const map = L.map('map', { preferCanvas: true }).setView([KLCC.lat, KLCC.lon], 15);
@@ -126,7 +126,140 @@ function details(place) {
   return box;
 }
 
+// --- Événements : liste tenue à la main dans events.json, heures de Malaisie ---
+const EVENT_CATS = {
+  auto: { label: 'Auto', color: '#6d28a8' },
+  musique: { label: 'Musique', color: '#b4235f' },
+  'création': { label: 'Création', color: '#0e7490' },
+  sport: { label: 'Sport', color: '#9a4a00' },
+};
+const TZ = 'Asia/Kuala_Lumpur', DAY = 864e5;
+const dayKey = date => date.toLocaleDateString('en-CA', { timeZone: TZ });
+const startOfDay = key => new Date(`${key}T00:00+08:00`);
+
+function toEvent(e) {
+  const allDay = e.start.length === 10;
+  const start = allDay ? startOfDay(e.start) : new Date(e.start);
+  // Sans heure de fin connue, l'événement reste affiché 6 h après son début.
+  const end = allDay ? new Date(+startOfDay(e.end ?? e.start) + DAY - 1) : e.end ? new Date(e.end) : new Date(+start + 6 * 36e5);
+  return { ...e, allDay, start, end, endKnown: Boolean(e.end) };
+}
+
+async function loadEvents() {
+  state.eventsError = false;
+  try {
+    const res = await fetch('events.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    state.events = (await res.json()).map(toEvent);
+  } catch (error) { console.warn(error); state.eventsError = true; }
+  if (state.view === 'events') { renderEvents(); fitEvents(); }
+}
+
+function eventDate(e, now) {
+  const time = d => d.toLocaleTimeString('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+  const day = d => d.toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'long', ...(d - now > 300 * DAY && { year: 'numeric' }) });
+  const long = e.end - e.start > DAY;
+  if (long && e.start <= now) return `Jusqu’au ${day(e.end)}`;
+  if (long) return `Du ${day(e.start)} au ${day(e.end)}`;
+  if (e.allDay) return day(e.start);
+  const key = dayKey(e.start);
+  const label = key === dayKey(now) ? 'Aujourd’hui' : key === dayKey(new Date(+now + DAY)) ? 'Demain' : day(e.start);
+  return `${label}, ${e.endKnown ? `${time(e.start)} à ${time(e.end)}` : `dès ${time(e.start)}`}`;
+}
+
+function eventDetails(e, now) {
+  const box = el('div'), links = el('div');
+  const add = (text, href) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; links.append(a); };
+  const date = el('div', 'state', (e.start <= now && !e.allDay ? 'En cours. ' : '') + eventDate(e, now));
+  date.style.color = EVENT_CATS[e.category].color;
+  box.append(date, el('div', 'meta', `${e.type}, ${e.venue}, à ${distanceText(meters(state.center, e))}${e.approx ? ' environ' : ''}`));
+  if (e.note) box.append(el('div', '', e.note));
+  add('Itinéraire', `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(e.venue)}`);
+  if (e.post) add('Post de l’organisateur', e.post);
+  if (e.signup) add('Inscription', e.signup);
+  add('Source', e.source);
+  box.append(links);
+  return box;
+}
+
+function visibleEvents(now) {
+  const today = +startOfDay(dayKey(now)), period = $('period').value;
+  const limit = period === '' ? Infinity : today + (Number(period) + 1) * DAY;
+  // Un événement déjà commencé (exposition…) est classé à la date du jour.
+  const order = e => Math.max(e.start, today);
+  return (state.events ?? []).filter(e => e.end > now && e.start < limit && (!state.eventCat || e.category === state.eventCat)).sort((a, b) => order(a) - order(b));
+}
+
+function renderEvents() {
+  const now = new Date(), events = visibleEvents(now);
+  $('title').textContent = 'Événements';
+  $('more').hidden = true;
+  $('list').replaceChildren();
+  markers.clearLayers();
+  if (!state.events) {
+    $('status').textContent = state.eventsError ? 'Impossible de charger les événements.' : 'Chargement des événements…';
+    if (state.eventsError) {
+      const retry = el('button', '', 'Réessayer');
+      retry.type = 'button';
+      retry.onclick = loadEvents;
+      $('list').append(retry);
+    }
+    return;
+  }
+  $('status').textContent = `${events.length} autour de Kuala Lumpur. Vérifie la source avant de te déplacer.`;
+  const groups = new Map(); // un seul point par lieu, sinon les courses de Sepang se superposent
+  for (const e of events) {
+    const key = `${e.lat},${e.lon}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(e);
+  }
+  const markerOf = new Map();
+  for (const [key, group] of groups) {
+    const marker = L.circleMarker([group[0].lat, group[0].lon], { radius: 9, color: '#fff', weight: 2, fillColor: EVENT_CATS[group[0].category].color, fillOpacity: 1 })
+      .bindPopup(() => { const box = el('div'); for (const e of group) box.append(el('strong', '', e.name), eventDetails(e, now)); return box; }, { maxHeight: 220 }).addTo(markers);
+    markerOf.set(key, marker);
+  }
+  for (const e of events) {
+    const item = el('li'), name = el('button', 'name', e.name);
+    name.type = 'button';
+    name.onclick = () => { map.setView([e.lat, e.lon], 14); markerOf.get(`${e.lat},${e.lon}`).openPopup(); };
+    item.append(name, eventDetails(e, now));
+    $('list').append(item);
+  }
+  if (!events.length) $('list').append(el('li', 'meta', 'Aucun événement recensé. Essaie une autre date ou une autre catégorie.'));
+}
+
+function fitEvents() {
+  const points = visibleEvents(new Date()).map(e => [e.lat, e.lon]);
+  map.fitBounds(L.latLngBounds([[state.center.lat, state.center.lon], ...points]), { padding: [35, 35], maxZoom: 14, animate: false });
+}
+
+function drawArea() {
+  area.clearLayers();
+  const { lat, lon } = state.center;
+  if (state.view === 'places') L.circle([lat, lon], { radius: Number($('radius').value), color: '#17231f', weight: 1.5, fillOpacity: .04, interactive: false }).addTo(area);
+  L.circleMarker([lat, lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#2684ff', fillOpacity: 1, interactive: false }).addTo(area);
+}
+
+function setView(view) {
+  if (state.view === view) return;
+  state.view = view;
+  const events = view === 'events';
+  for (const tab of $('tabs').children) tab.setAttribute('aria-pressed', tab.dataset.view === view);
+  $('cats').hidden = $('options').hidden = events;
+  $('eventFilters').hidden = !events;
+  $('here').hidden = true;
+  map.closePopup();
+  if (!events) return search(state.center, state.label, state.isUser);
+  state.request++; // ignore une recherche de lieux encore en cours
+  drawArea();
+  renderEvents();
+  fitEvents();
+  if (!state.events) loadEvents();
+}
+
 function render() {
+  if (state.view === 'events') return renderEvents();
   const now = new Date();
   const mode = $('mode').value;
   const all = state.places.map(p => ({ ...p, status: statusOf(p, now), distance: meters(state.center, p) }))
@@ -164,10 +297,8 @@ async function search(center, label, isUser = false) {
   $('status').textContent = 'Recherche des lieux…';
   $('list').replaceChildren();
   markers.clearLayers();
-  area.clearLayers();
-  const circle = L.circle([center.lat, center.lon], { radius, color: '#17231f', weight: 1.5, fillOpacity: .04, interactive: false }).addTo(area);
-  L.circleMarker([center.lat, center.lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#2684ff', fillOpacity: 1, interactive: false }).addTo(area);
-  map.fitBounds(circle.getBounds(), { animate: false });
+  drawArea();
+  map.fitBounds(L.latLng(center.lat, center.lon).toBounds(radius * 2), { animate: false });
   try {
     const places = await fetchPlaces(center, radius);
     if (request !== state.request) return;
@@ -198,18 +329,38 @@ $('mode').onchange = () => { state.shown = PAGE; if (state.places.length) render
 $('radius').onchange = () => search(state.center, state.label, state.isUser);
 $('more').onclick = () => { state.shown += PAGE; render(); };
 $('here').onclick = () => { const c = map.getCenter(); search({ lat: c.lat, lon: c.lng }, 'ce point'); };
-map.on('dragend', () => { $('here').hidden = false; });
+map.on('dragend', () => { $('here').hidden = state.view === 'events'; });
+for (const tab of $('tabs').children) tab.onclick = () => setView(tab.dataset.view);
+$('period').onchange = () => { renderEvents(); fitEvents(); };
+for (const [id, label] of [[null, 'Tout'], ...Object.entries(EVENT_CATS).map(([id, c]) => [id, c.label])]) {
+  const chip = el('button', '', label);
+  chip.type = 'button';
+  chip.setAttribute('aria-pressed', id === null);
+  chip.onclick = () => {
+    state.eventCat = id;
+    for (const other of $('eventCats').children) other.setAttribute('aria-pressed', other === chip);
+    renderEvents();
+    fitEvents();
+  };
+  $('eventCats').append(chip);
+}
 $('locate').onclick = () => {
   const button = $('locate');
   button.disabled = true;
   button.textContent = 'Localisation…';
   const done = () => { button.disabled = false; button.textContent = 'Ma position'; };
   navigator.geolocation.getCurrentPosition(
-    ({ coords }) => { done(); search({ lat: coords.latitude, lon: coords.longitude }, 'moi', true); },
+    ({ coords }) => {
+      done();
+      const center = { lat: coords.latitude, lon: coords.longitude };
+      if (state.view === 'places') return search(center, 'moi', true);
+      Object.assign(state, { center, label: 'moi', isUser: true });
+      drawArea(); renderEvents(); fitEvents();
+    },
     () => { done(); $('status').textContent = 'Position indisponible. Autorise la localisation, ou déplace la carte puis cherche dans la zone.'; },
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
 };
 // Rafraîchit les statuts, sauf si une fiche est ouverte sur la carte.
-setInterval(() => { if (state.places.length && !document.querySelector('.leaflet-popup')) render(); }, 60000);
+setInterval(() => { if ((state.view === 'events' || state.places.length) && !document.querySelector('.leaflet-popup')) render(); }, 60000);
 
 search(KLCC, 'KLCC');
